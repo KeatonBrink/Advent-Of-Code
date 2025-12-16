@@ -3,15 +3,16 @@ package main
 import (
 	"bufio"
 	"fmt"
-	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 type Machine struct {
-	buttons [][]int
-	joltage []int
+	indicator_lights []bool
+	buttons          [][]int
+	joltage          []int
 }
 
 func main() {
@@ -31,6 +32,17 @@ func main() {
 	for _, line := range input {
 		fields := strings.Fields(line)
 
+		indicator_light_str := fields[0]
+		indicator_light_str = indicator_light_str[1 : len(indicator_light_str)-1]
+		var indicator_lights []bool
+		for _, char := range indicator_light_str {
+			if char == '.' {
+				indicator_lights = append(indicator_lights, false)
+			} else {
+				indicator_lights = append(indicator_lights, true)
+			}
+		}
+
 		joltage_str := fields[len(fields)-1]
 		joltage_str = joltage_str[1 : len(joltage_str)-1]
 		joltage_slc := strings.Split(joltage_str, ",")
@@ -47,7 +59,7 @@ func main() {
 			joltage = append(joltage, val_int)
 		}
 
-		cur_machine := Machine{make([][]int, 0), joltage}
+		cur_machine := Machine{indicator_lights, make([][]int, 0), joltage}
 
 		fields = fields[1 : len(fields)-1]
 
@@ -73,265 +85,179 @@ func main() {
 	total_pushes := 0
 
 	for debug_ind, machine := range machines {
-		// fmt.Println(machine.buttons)
+		// fmt.Println(debug_ind, allIndicatorLightSolutions(machine.buttons, machine.joltage))
 
-		// coeffs := machine.buttons
-		coeffs := Transpose(machine.buttons)
+		memo := make(map[string]int)
 
-		// fmt.Println(coeffs)
-
-		bounds := make([]int, len(machine.buttons))
-
-		for ind1, button_affect := range machine.buttons {
-			min := max_joltage + 1
-			for ind2, val := range button_affect {
-				if val == 0 {
-					continue
-				}
-				if machine.joltage[ind2] < min {
-					min = machine.joltage[ind2]
-				}
-			}
-			bounds[ind1] = min
-		}
-
-		// fmt.Println(bounds)
-
-		// result := SolveIntegerSystem(coeffs, machine.joltage, bounds, max_joltage*len(coeffs[0]))
-		_, min_pushes, _ := SolveIntegerSystemMinSum(coeffs, machine.joltage, bounds)
-
-		// fmt.Println(result)
-
-		// min_pushes := max_joltage * len(coeffs[0])
-		// for _, possible_answer := range result {
-		// 	temp_total := 0
-		// 	for _, button_push := range possible_answer {
-		// 		temp_total += button_push
-		// 	}
-		// 	if temp_total < min_pushes {
-		// 		min_pushes = temp_total
-		// 	}
-		// }
-		total_pushes += min_pushes
-		fmt.Println(debug_ind, total_pushes, min_pushes)
-		// fmt.Println(debug_ind)
-		// GoNumLibraryAttempt(coeffs, machine.joltage, bounds)
+		val, _ := recursiveBifurcation(memo, machine.joltage, machine.buttons)
+		fmt.Println(debug_ind, val)
+		total_pushes += val
 	}
 
 	fmt.Println(total_pushes)
 }
 
-// func SolveIntegerSystem(coeffs [][]int, rhs []int, bounds []int, maxSolutions int) (solutions [][]int) {
-// 	m := len(coeffs)
-// 	if m == 0 {
-// 		return nil
-// 	}
-// 	n := len(coeffs[0])
-// 	// basic validation
-// 	if len(rhs) != m || len(bounds) != n {
-// 		panic(fmt.Sprint("dimension mismatch ", len(rhs), m, len(bounds), n))
-// 	}
-
-// 	cur := make([]int, n)
-
-// 	// Precompute coefficients by column for speed: coeffs[row][col] already available.
-// 	// Recursive backtracking
-// 	var dfs func(col int)
-// 	dfs = func(col int) {
-// 		// abort early if we've collected enough solutions
-// 		if maxSolutions > 0 && len(solutions) >= maxSolutions {
-// 			return
-// 		}
-// 		if col == n {
-// 			// check all equalities satisfied exactly
-// 			ok := true
-// 			for row := 0; row < m && ok; row++ {
-// 				sum := 0
-// 				for c := 0; c < n; c++ {
-// 					sum += coeffs[row][c] * cur[c]
-// 				}
-// 				if sum != rhs[row] {
-// 					ok = false
-// 				}
-// 			}
-// 			if ok {
-// 				// copy solution
-// 				sol := make([]int, n)
-// 				copy(sol, cur)
-// 				solutions = append(solutions, sol)
-// 			}
-// 			return
-// 		}
-
-// 		// try all values for variable col
-// 		for v := 0; v <= bounds[col]; v++ {
-// 			cur[col] = v
-
-// 			// prune: for each equation check whether RHS is achievable with remaining vars
-// 			prune := false
-// 			for row := 0; row < m && !prune; row++ {
-// 				sumAssigned := 0
-// 				for c := 0; c <= col; c++ {
-// 					sumAssigned += coeffs[row][c] * cur[c]
-// 				}
-// 				// compute min/max possible contribution of remaining variables (col+1 .. n-1)
-// 				remMin, remMax := 0, 0
-// 				for c := col + 1; c < n; c++ {
-// 					coef := coeffs[row][c]
-// 					if coef >= 0 {
-// 						remMin += 0
-// 						remMax += coef * bounds[c]
-// 					} else {
-// 						remMin += coef * bounds[c] // negative
-// 						remMax += 0
-// 					}
-// 				}
-// 				minTotal := sumAssigned + remMin
-// 				maxTotal := sumAssigned + remMax
-// 				if rhs[row] < minTotal || rhs[row] > maxTotal {
-// 					prune = true
-// 				}
-// 			}
-
-// 			if !prune {
-// 				dfs(col + 1)
-// 				if maxSolutions > 0 && len(solutions) >= maxSolutions {
-// 					return
-// 				}
-// 			}
-// 		}
-
-// 		// optional: reset cur[col] (not necessary)
-// 		cur[col] = 0
-// 	}
-
-// 	dfs(0)
-// 	return solutions
-// }
-
-// This attempt to mimize
-func SolveIntegerSystemMinSum(
-	coeffs [][]int,
-	rhs []int,
-	bounds []int,
-) (bestSolution []int, bestSum int, ok bool) {
-
-	m := len(coeffs)
-	if m == 0 {
-		return nil, 0, false
+func allIndicatorLightSolutions(buttons [][]int, joltage []int) [][]int {
+	var solved_button_configs [][]int
+	var indicator_light []bool
+	for _, jotlage_val := range joltage {
+		indicator_light = append(indicator_light, jotlage_val&1 == 1)
 	}
-	n := len(coeffs[0])
-	if len(rhs) != m || len(bounds) != n {
-		panic("dimension mismatch")
-	}
-
-	bounds[0]++
-
-	cur := make([]int, n)
-	bestSum = math.MaxInt
-
-	var dfs func(col int, currentSum int)
-	dfs = func(col int, currentSum int) {
-		// Branch-and-bound: sum(x) already worse than best
-		if currentSum >= bestSum {
-			return
+	// Getting all combination of toggled buttons
+	max := 1 << len(buttons)
+	for cur_toggled_button_bit_mask := 1; cur_toggled_button_bit_mask < max; cur_toggled_button_bit_mask++ {
+		current_indicator_light_buttons := make([]bool, len(buttons))
+		for i := range current_indicator_light_buttons {
+			current_indicator_light_buttons[i] = (cur_toggled_button_bit_mask & (1 << i)) != 0
 		}
-
-		if col == n {
-			// Check feasibility
-			for row := 0; row < m; row++ {
-				sum := 0
-				for c := 0; c < n; c++ {
-					sum += coeffs[row][c] * cur[c]
-				}
-				if sum != rhs[row] {
-					return
-				}
-			}
-
-			// Found better solution
-			bestSum = currentSum
-			fmt.Println("New Best Sum", bestSum)
-			bestSolution = append([]int(nil), cur...)
-			ok = true
-			return
-		}
-
-		// Try values in increasing order (important!)
-		for v := 0; v <= bounds[col]; v++ {
-			cur[col] = v
-			newSum := currentSum + v
-
-			// Sum-based prune
-			if newSum >= bestSum {
-				break // increasing v only makes it worse
-			}
-
-			// Equation-based pruning
-			prune := false
-			for row := 0; row < m && !prune; row++ {
-				sumAssigned := 0
-				for c := 0; c <= col; c++ {
-					sumAssigned += coeffs[row][c] * cur[c]
-				}
-
-				remMin, remMax := 0, 0
-				for c := col + 1; c < n; c++ {
-					coef := coeffs[row][c]
-					if coef >= 0 {
-						remMax += coef * bounds[c]
-					} else {
-						remMin += coef * bounds[c]
+		// fmt.Println(current_indicator_light_buttons)
+		cur_indicator_lights := make([]bool, len(indicator_light))
+		for potential_toggled_button_ind, is_button_toggled := range current_indicator_light_buttons {
+			if is_button_toggled {
+				toggled_button := buttons[potential_toggled_button_ind]
+				// fmt.Println(toggled_button)
+				for toggled_button_indicator_ind, toggled_button_indicator := range toggled_button {
+					if toggled_button_indicator == 1 {
+						cur_indicator_lights[toggled_button_indicator_ind] = !cur_indicator_lights[toggled_button_indicator_ind]
 					}
 				}
-
-				minTotal := sumAssigned + remMin
-				maxTotal := sumAssigned + remMax
-				if rhs[row] < minTotal || rhs[row] > maxTotal {
-					prune = true
-				}
-			}
-
-			if !prune {
-				dfs(col+1, newSum)
 			}
 		}
-
-		cur[col] = 0
+		// fmt.Println(cur_indicator_lights)
+		is_same := true
+		for ind2, val2 := range cur_indicator_lights {
+			if val2 != indicator_light[ind2] {
+				is_same = false
+				break
+			}
+		}
+		if is_same {
+			var var_temp_buttons []int
+			for ind2, val := range current_indicator_light_buttons {
+				if val {
+					var_temp_buttons = append(var_temp_buttons, ind2)
+				}
+			}
+			solved_button_configs = append(solved_button_configs, var_temp_buttons)
+		}
+		// fmt.Println()
 	}
 
-	dfs(0, 0)
-	return bestSolution, bestSum, ok
+	// fmt.Println()
+	return solved_button_configs
 }
 
-// func GoNumLibraryAttempt(coeffs [][]int,
-// 	rhs []int,
-// 	bounds []int) {
-// 	var single_coeffs []float64
+func stringifyJoltages(input []int) string {
+	sorted_input := make([]int, len(input))
 
-// 	for _, elem1 := range coeffs {
-// 		for _, elem2 := range elem1 {
-// 			single_coeffs = append(single_coeffs, float64(elem2))
-// 		}
-// 	}
-// 	A := mat.NewDense(len(coeffs), len(coeffs[0]), single_coeffs)
+	copy(sorted_input, input)
 
-// 	var b_float []float64
+	slices.Sort(sorted_input)
 
-// 	for _, elem1 := range rhs {
-// 		b_float = append(b_float, float64(elem1))
-// 	}
-// 	b := mat.NewVecDense(len(rhs), b_float)
+	// A new slice to hold the string representations
+	var stringsSlice []string
 
-// 	var x mat.VecDense
+	// Iterate over the integer slice and convert each element
+	for _, i := range sorted_input {
+		stringsSlice = append(stringsSlice, strconv.Itoa(i))
+	}
 
-// 	// Solve A * x = b
-// 	if err := x.SolveVec(A, b); err != nil {
-// 		log.Fatal(err)
-// 	}
+	// Join the string slice into a single string with a delimiter (e.g., a comma and space)
+	result := strings.Join(stringsSlice, ",")
 
-// 	fmt.Printf("x =\n%v\n", mat.Formatted(&x, mat.Prefix("  "), mat.Excerpt(0)))
-// }
+	return result
+}
+
+// Algorithm Description came from advent of code reddit, this is my attempt
+// at writing it down in go
+// https://www.reddit.com/r/adventofcode/comments/1pk87hl/2025_day_10_part_2_bifurcate_your_way_to_victory/
+func recursiveBifurcation(memo map[string]int, joltages []int, buttons [][]int) (int, map[string]int) {
+	// fmt.Println(memo)
+	fmt.Println(joltages)
+	// fmt.Println(buttons)
+
+	empty_joltages := true
+	for _, joltage := range joltages {
+		if joltage > 0 {
+			empty_joltages = false
+			break
+		}
+	}
+	string_state := stringifyJoltages(joltages)
+	if empty_joltages {
+		memo[string_state] = 0
+		return 0, memo
+	}
+	memo_val, ok := memo[string_state]
+	if ok {
+		return memo_val, memo
+	}
+	is_even_joltage := true
+	for _, temp_jolt := range joltages {
+		if temp_jolt&1 != 0 {
+			is_even_joltage = false
+			break
+		}
+	}
+	var button_options [][]int
+	if !is_even_joltage {
+		button_options = allIndicatorLightSolutions(buttons, joltages)
+	} else {
+		button_options = make([][]int, 1)
+		button_options[0] = make([]int, 0)
+	}
+	min := -1
+	// var min_button_option []int
+	fmt.Println(button_options)
+	for _, button_option := range button_options {
+		var temp_button_amount int
+		next_joltages := make([]int, len(joltages))
+		copy(next_joltages, joltages)
+		// fmt.Println("Modifying next joltages")
+		// fmt.Println(next_joltages)
+		// fmt.Println(buttons)
+		for _, button_pressed_ind := range button_option {
+			button_pressed := buttons[button_pressed_ind]
+			for joltage_modification, is_pressed := range button_pressed {
+				if is_pressed == 1 {
+					// fmt.Println(joltage_modification)
+					next_joltages[joltage_modification]--
+				}
+			}
+		}
+		// fmt.Println(next_joltages)
+		negative_joltage := false
+		for next_joltage_ind, next_joltage := range next_joltages {
+			if next_joltage < 0 {
+				negative_joltage = true
+				break
+			}
+			next_joltages[next_joltage_ind] /= 2
+		}
+		if negative_joltage {
+			continue
+		}
+		temp_button_amount, memo = recursiveBifurcation(memo, next_joltages, buttons)
+		temp_button_amount *= 2
+		temp_button_amount += len(button_option)
+
+		fmt.Println(temp_button_amount)
+
+		if min < 0 || min > temp_button_amount {
+			min = temp_button_amount
+			// min_button_option = button_option
+		}
+	}
+	// fmt.Println(min, min_button_option)
+
+	if min < 0 {
+		min = 10000000
+
+	}
+	memo[string_state] = min
+	return min, memo
+
+}
 
 func Transpose[T any](m [][]T) [][]T {
 	if len(m) == 0 {
