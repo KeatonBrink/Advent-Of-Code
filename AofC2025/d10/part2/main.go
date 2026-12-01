@@ -11,7 +11,7 @@ import (
 
 type Machine struct {
 	indicator_lights []bool
-	buttons          [][]int
+	buttons          [][]bool
 	joltage          []int
 }
 
@@ -59,12 +59,12 @@ func main() {
 			joltage = append(joltage, val_int)
 		}
 
-		cur_machine := Machine{indicator_lights, make([][]int, 0), joltage}
+		cur_machine := Machine{indicator_lights, make([][]bool, 0), joltage}
 
 		fields = fields[1 : len(fields)-1]
 
 		for _, button := range fields {
-			cur_holder := make([]int, len(joltage))
+			cur_holder := make([]bool, len(joltage))
 			button = button[1 : len(button)-1]
 			button_slc := strings.Split(button, ",")
 			for _, button_char := range button_slc {
@@ -73,7 +73,7 @@ func main() {
 					fmt.Println(err)
 					return
 				}
-				cur_holder[cur_joltage_affect] = 1
+				cur_holder[cur_joltage_affect] = true
 			}
 			cur_machine.buttons = append(cur_machine.buttons, cur_holder)
 			// fmt.Println(cur_holder)
@@ -171,7 +171,7 @@ func stringifyJoltages(input []int) string {
 // Algorithm Description came from advent of code reddit, this is my attempt
 // at writing it down in go
 // https://www.reddit.com/r/adventofcode/comments/1pk87hl/2025_day_10_part_2_bifurcate_your_way_to_victory/
-func recursiveBifurcation(memo map[string]int, joltages []int, buttons [][]int) (int, map[string]int) {
+func recursiveBifurcation(memo map[string]int, joltages []int, buttons [][]bool) (int, map[string]int) {
 	// fmt.Println(memo)
 	fmt.Println(joltages)
 	// fmt.Println(buttons)
@@ -192,66 +192,9 @@ func recursiveBifurcation(memo map[string]int, joltages []int, buttons [][]int) 
 	if ok {
 		return memo_val, memo
 	}
-	is_even_joltage := true
-	for _, temp_jolt := range joltages {
-		if temp_jolt&1 != 0 {
-			is_even_joltage = false
-			break
-		}
-	}
-	var button_options [][]int
-	if !is_even_joltage {
-		button_options = allIndicatorLightSolutions(buttons, joltages)
-	} else {
-		button_options = make([][]int, 1)
-		button_options[0] = make([]int, 0)
-	}
-	min := -1
-	// var min_button_option []int
-	fmt.Println(button_options)
-	for _, button_option := range button_options {
-		var temp_button_amount int
-		next_joltages := make([]int, len(joltages))
-		copy(next_joltages, joltages)
-		// fmt.Println("Modifying next joltages")
-		// fmt.Println(next_joltages)
-		// fmt.Println(buttons)
-		for _, button_pressed_ind := range button_option {
-			button_pressed := buttons[button_pressed_ind]
-			for joltage_modification, is_pressed := range button_pressed {
-				if is_pressed == 1 {
-					// fmt.Println(joltage_modification)
-					next_joltages[joltage_modification]--
-				}
-			}
-		}
-		// fmt.Println(next_joltages)
-		negative_joltage := false
-		for next_joltage_ind, next_joltage := range next_joltages {
-			if next_joltage < 0 {
-				negative_joltage = true
-				break
-			}
-			next_joltages[next_joltage_ind] /= 2
-		}
-		if negative_joltage {
-			continue
-		}
-		temp_button_amount, memo = recursiveBifurcation(memo, next_joltages, buttons)
-		temp_button_amount *= 2
-		temp_button_amount += len(button_option)
-
-		fmt.Println(temp_button_amount)
-
-		if min < 0 || min > temp_button_amount {
-			min = temp_button_amount
-			// min_button_option = button_option
-		}
-	}
-	// fmt.Println(min, min_button_option)
 
 	if min < 0 {
-		min = 10000000
+		min = 10000000000
 
 	}
 	memo[string_state] = min
