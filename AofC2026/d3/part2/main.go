@@ -37,29 +37,22 @@ func main() {
 					if input[remaining_row_ind][remaining_inline_ind] != '#' {
 						continue
 					}
-					fmt.Println("Starter:", line_ind, tree_plot_ind)
-					fmt.Println("p2 passes", remaining_row_ind, remaining_inline_ind)
 					// Calculate point 3 location
 					p3_row := remaining_row_ind + cur_col_offset
 					p3_col :=  remaining_inline_ind - cur_row_offset
-					fmt.Println(p3_row, p3_col)
 					if p3_row >= len(input) || p3_col >= len(input[0]) || p3_row < 0 || p3_col < 0 || input[p3_row][p3_col] != '#' {
 						continue
 					}
-					fmt.Println("p3 passes", p3_row, p3_col)
 
 					// Calculate point 4 location
 					p4_row := line_ind + cur_col_offset
 					p4_col := tree_plot_ind - cur_row_offset
-					fmt.Println(p4_row, p4_col)
 					if p4_row >= len(input) || p4_col >= len(input[0]) || p4_row < 0 || p4_col < 0 || input[p4_row][p4_col] != '#' {
 						continue
 					}
-					fmt.Println("p4 passes", p4_row, p4_col)
 
 					total_squares++
 				}
-				fmt.Println()
 			}
 		}
 	}
